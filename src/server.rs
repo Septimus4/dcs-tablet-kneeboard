@@ -18,6 +18,8 @@ const INDEX: &str = include_str!("../web/index.html");
 const APP_JS: &str = include_str!("../web/app.js");
 const APP_CSS: &str = include_str!("../web/app.css");
 const ICON: &str = include_str!("../web/icon.svg");
+const ICON_192: &[u8] = include_bytes!("../web/icon-192.png");
+const ICON_512: &[u8] = include_bytes!("../web/icon-512.png");
 
 type Cached = (u128, u64, Arc<Result<Mission, String>>);
 
@@ -282,6 +284,8 @@ impl App {
             "/app.js" => req.respond(text(APP_JS, "text/javascript; charset=utf-8")),
             "/app.css" => req.respond(text(APP_CSS, "text/css; charset=utf-8")),
             "/icon.svg" => req.respond(text(ICON, "image/svg+xml")),
+            "/icon-192.png" => req.respond(png(ICON_192)),
+            "/icon-512.png" => req.respond(png(ICON_512)),
             "/manifest.webmanifest" => req.respond(text(MANIFEST, "application/manifest+json")),
             "/api/state" => req.respond(json_response(&self.state(&q))),
             "/api/missions" => req.respond(json_response(&self.missions())),
@@ -329,7 +333,7 @@ impl App {
     }
 }
 
-const MANIFEST: &str = r##"{"name":"DCS Kneeboard","short_name":"Kneeboard","start_url":"/","display":"fullscreen","orientation":"any","background_color":"#111418","theme_color":"#1e2d46","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]}"##;
+const MANIFEST: &str = r##"{"name":"DCS Kneeboard","short_name":"Kneeboard","start_url":"/","display":"fullscreen","orientation":"any","background_color":"#111418","theme_color":"#1e2d46","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]}"##;
 
 // ------------------------------------------------------------------ helpers
 
@@ -458,6 +462,12 @@ fn text(body: &'static str, ctype: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     Response::from_data(body.as_bytes().to_vec())
         .with_header(header("Content-Type", ctype))
         .with_header(header("Cache-Control", "no-cache"))
+}
+
+fn png(bytes: &'static [u8]) -> Response<std::io::Cursor<Vec<u8>>> {
+    Response::from_data(bytes.to_vec())
+        .with_header(header("Content-Type", "image/png"))
+        .with_header(header("Cache-Control", "max-age=86400"))
 }
 
 fn json_response(v: &Json) -> Response<std::io::Cursor<Vec<u8>>> {

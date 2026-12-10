@@ -70,7 +70,7 @@ Browsers only allow a page to keep the screen on when it's served over HTTPS. Ei
 cargo build --release
 ```
 
-Needs Rust 1.85 or later. The web app (`web/`) is plain HTML, CSS and JavaScript, built into the exe. There's no build step and nothing is fetched from the internet.
+Needs Rust 1.85 or later. The icon is drawn in `web/icon.svg`; after changing it, run `cargo run --example make_icons` to regenerate the PNG and `.ico` files. The web app (`web/`) is plain HTML, CSS and JavaScript, built into the exe. There's no build step and nothing is fetched from the internet.
 
 ## License
 

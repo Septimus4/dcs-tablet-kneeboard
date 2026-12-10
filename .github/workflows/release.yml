@@ -1,0 +1,50 @@
+# Publishes a release when a version tag is pushed:
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# The tag must match the version in Cargo.toml.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: The tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $want = "${{ github.ref_name }}".TrimStart("v")
+          $have = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($want -ne $have) { throw "tag ${{ github.ref_name }} doesn't match Cargo.toml's version $have" }
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Release build
+        run: cargo build --release --locked
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $exe = "target/release/dcs-tablet-kneeboard.exe"
+          (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() + "  dcs-tablet-kneeboard.exe" | Set-Content "$exe.sha256"
+          gh release create "${{ github.ref_name }}" $exe "$exe.sha256" --title "DCS Tablet Kneeboard ${{ github.ref_name }}" --generate-notes

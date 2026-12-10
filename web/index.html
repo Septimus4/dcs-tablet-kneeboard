@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e2d46">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<title>DCS Kneeboard</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="day">
+<header id="bar">
+  <nav id="tabs"></nav>
+  <div id="tools">
+    <button id="prev" title="Previous page">‹</button>
+    <span id="pos"></span>
+    <button id="next" title="Next page">›</button>
+    <button id="penbtn" title="Draw on the page">✎</button>
+    <button id="themebtn" title="Day / night / red">☀</button>
+    <button id="menubtn" title="Missions and settings">☰</button>
+  </div>
+</header>
+<div id="banner" hidden></div>
+<main id="view"><div id="sheet"><div id="page"></div><canvas id="ink"></canvas></div></main>
+<div id="pentools" hidden>
+  <button data-color="#111" class="sw" style="--c:#111"></button>
+  <button data-color="#c0182a" class="sw" style="--c:#c0182a"></button>
+  <button data-color="#1f5fbf" class="sw" style="--c:#1f5fbf"></button>
+  <button data-color="#1d8a3a" class="sw" style="--c:#1d8a3a"></button>
+  <button id="undo">Undo</button>
+  <button id="clear">Clear page</button>
+  <button id="pendone">Done</button>
+</div>
+<aside id="drawer" hidden>
+  <div class="drow">
+    <button id="fullscreen">Full screen</button>
+    <button id="smaller">A−</button><button id="bigger">A+</button>
+    <button id="fitbtn">Fit: width</button>
+    <button id="closedrawer">✕</button>
+  </div>
+  <div id="slotbox" hidden><h3>Your slot</h3><select id="slot"></select></div>
+  <div id="livebox"><h3>Mission</h3><p id="liveinfo"></p><button id="golive" hidden>Back to the live mission</button></div>
+  <h3>Pre-brief a mission</h3>
+  <p class="hint">Campaigns and your missions: open one to read its briefing before you fly.</p>
+  <div id="missions">Loading…</div>
+  <p class="hint" id="wakehint" hidden>To keep the screen on, set a long screen timeout on the tablet.
+  In Chrome you can also open <code>chrome://flags</code>, enable "Insecure origins treated as secure" and add this page's address.</p>
+</aside>
+<div id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

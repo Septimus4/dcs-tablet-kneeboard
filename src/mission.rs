@@ -171,19 +171,33 @@ fn callsign(cs: &Value) -> String {
     }
 }
 
-fn display_name(unit_type: &str) -> String {
+/// The name pilots use for a DCS unit type: `FA-18C_hornet` → `F/A-18C`.
+pub fn display_name(unit_type: &str) -> String {
     match unit_type {
         "FA-18C_hornet" => "F/A-18C",
         "F-16C_50" => "F-16C",
         "F-14A-135-GR" => "F-14A",
+        "F-15ESE" => "F-15E",
         "AV8BNA" => "AV-8B",
         "A-10C_2" => "A-10C II",
         "AH-64D_BLK_II" => "AH-64D",
-        "F-15ESE" => "F-15E",
         "M-2000C" => "Mirage 2000C",
         other => other,
     }
     .to_string()
+}
+
+/// What the cockpit calls the mission's radio `n` (`Radio[n]` of the unit).
+fn radio_name(unit_type: &str, n: i64) -> String {
+    let name = match (unit_type, n) {
+        ("FA-18C_hornet" | "AV8BNA", _) => return format!("COMM {n}"),
+        ("F-16C_50", 1) => "COM 1 (UHF)",
+        ("F-16C_50", 2) => "COM 2 (VHF)",
+        ("F-14A-135-GR" | "F-14B", 1) => "UHF (ARC-159)",
+        ("F-14A-135-GR" | "F-14B", 2) => "V/UHF (ARC-182)",
+        _ => return format!("Radio {n}"),
+    };
+    name.into()
 }
 
 /// (index, value) of a Lua list, or of a map with numeric keys.
@@ -753,6 +767,9 @@ pub fn read(
     labels
         .entry("243.00".into())
         .or_insert_with(|| "Guard".into());
+    labels
+        .entry("121.50".into())
+        .or_insert_with(|| "Guard (VHF)".into());
 
     if let Some((_, _, u)) = player {
         for (n, radio) in indexed(u.get("Radio")) {
@@ -777,7 +794,7 @@ pub fn read(
             }
             if !channels.is_empty() {
                 d.presets.push(Preset {
-                    name: format!("COMM {n}"),
+                    name: radio_name(&d.aircraft_type, n),
                     channels,
                 });
             }
@@ -932,6 +949,7 @@ mission = {
             ),
             ("Tanker", "251.00", "TACAN 45Y ARC")
         );
+        assert_eq!(d.presets[0].name, "COMM 1");
         let c = &d.presets[0].channels;
         assert_eq!(
             (
@@ -963,6 +981,19 @@ mission = {
             Some(&b"x"[..])
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn aircraft_and_radio_names() {
+        assert_eq!(super::display_name("F-16C_50"), "F-16C");
+        assert_eq!(super::display_name("F-15ESE"), "F-15E");
+        assert_eq!(super::display_name("F-14B"), "F-14B");
+        assert_eq!(super::radio_name("FA-18C_hornet", 2), "COMM 2");
+        assert_eq!(super::radio_name("F-16C_50", 1), "COM 1 (UHF)");
+        assert_eq!(super::radio_name("F-16C_50", 2), "COM 2 (VHF)");
+        assert_eq!(super::radio_name("F-14B", 1), "UHF (ARC-159)");
+        assert_eq!(super::radio_name("F-14A-135-GR", 2), "V/UHF (ARC-182)");
+        assert_eq!(super::radio_name("F-15ESE", 1), "Radio 1");
     }
 
     #[test]

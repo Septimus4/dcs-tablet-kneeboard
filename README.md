@@ -10,12 +10,14 @@ It runs as one small program on the PC (about 1.7 MB). **It only reads files.** 
 
 - **Briefing**: mission name, map, date and time, your flight, callsign and flight frequency, wingmen, fuel and countermeasures, weather (wind *from* at the surface, 6,500 ft and 26,000 ft, QNH in inHg and hPa, temperature, visibility, clouds), situation and task.
 - **Flight plan**: each waypoint with altitude (AGL marked), speed in knots, true heading, leg distance, time (`*` = time locked) and bullseye bearing/range.
-- **Radios**: your COMM 1 and COMM 2 presets, each labelled with what it's for (own flight, tanker, carrier, AWACS, strike frequency, tower, Guard); the support list with tankers, AWACS, carriers (TACAN, ICLS, Link 4, ACLS and base recovery course) and radio relays; and the departure and arrival airfields with tower frequencies, TACAN and ILS.
+- **Radios**: your radio presets, named as in your cockpit (F/A-18C and AV-8B *COMM 1/2*, F-16C *COM 1 (UHF)* and *COM 2 (VHF)*, F-14 *UHF (ARC-159)* and *V/UHF (ARC-182)*, otherwise *Radio 1/2*), each channel labelled with what it's for (own flight, tanker, carrier, AWACS, strike frequency, tower, Guard); the support list with tankers, AWACS, carriers (TACAN, ICLS, Link 4, ACLS and base recovery course) and radio relays; and the departure and arrival airfields with tower frequencies, TACAN and ILS.
 - **Airfields**: every airfield on the map with its tower frequencies, TACAN and ILS, for diverts.
 - The mission's **briefing pictures** and its **kneeboard pages** (for your aircraft, plus the common ones).
 - **Mission notes**: a blank page to write on, kept with that mission.
 
-**Kneeboard**: the images in `Saved Games\DCS\Kneeboard\<aircraft>` (for example `FA-18C_hornet`) and in `Saved Games\DCS\Kneeboard`. Each sub-folder of the aircraft folder gets its own tab. DCS's own kneeboard ignores sub-folders, so that's a good place for pages you only want on the tablet. Page titles come from the file names (`04 RWR threats and HARM codes.png` → *RWR threats and HARM codes*), so name pages for what's on them.
+It works with any aircraft you fly; the mission tells it which one.
+
+**Kneeboard**: the images in `Saved Games\DCS\Kneeboard\<aircraft>` (`FA-18C_hornet`, `F-16C_50`, `F-14B`, `F-14A-135-GR`, `F-15C`, `F-15ESE`…) and in `Saved Games\DCS\Kneeboard`. During a mission only your aircraft's folder is shown; with no mission, every aircraft's. Each sub-folder of the aircraft folder gets its own tab. DCS's own kneeboard ignores sub-folders, so that's a good place for pages you only want on the tablet. Page titles come from the file names (`04 RWR threats and HARM codes.png` → *RWR threats and HARM codes*), so name pages for what's on them.
 
 **Charts**: the airfield charts of the mission's map, from the DCS install (`Mods\terrains\<map>\Kneeboard`). ☰ can show another installed map's charts instead.
 

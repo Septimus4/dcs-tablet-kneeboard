@@ -205,9 +205,16 @@ impl App {
                 &format!("Kneeboard {}", short(t)),
                 &dir,
             );
+            // With several aircraft folders, say whose "Night" tab it is.
+            let several = aircraft_types.len() > 1;
             for sub in subdirs(&dir) {
                 let n = name_of(&sub);
-                push_folder(&mut sections, &format!("kb:{t}/{n}"), &n, &sub);
+                let title = if several {
+                    format!("{} {n}", short(t))
+                } else {
+                    n.clone()
+                };
+                push_folder(&mut sections, &format!("kb:{t}/{n}"), &title, &sub);
             }
         }
         push_folder(&mut sections, "kb:common", "Kneeboard", &kb);
@@ -462,13 +469,8 @@ fn spaced(id: &str) -> String {
     out
 }
 
-/// `FA-18C_hornet` → `F/A-18C`.
 fn short(t: &str) -> String {
-    match t {
-        "FA-18C_hornet" => "F/A-18C".into(),
-        "F-16C_50" => "F-16C".into(),
-        other => other.into(),
-    }
+    crate::mission::display_name(t)
 }
 
 fn is_image(p: &Path) -> bool {

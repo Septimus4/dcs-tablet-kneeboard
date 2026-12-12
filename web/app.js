@@ -13,6 +13,7 @@ const S = {
   miz: store.get('miz', ''), unit: store.get('unit', 0), map: store.get('map', 'auto'),
   theme: store.get('theme', 'day'), fs: store.get('fs', 18), fit: store.get('fit', false),
   pen: false, color: store.get('color', '#c0182a'), penSeen: false,
+  coordFmt: store.get('coordFmt', 'ddm'), marks: store.get('marks', []),
 };
 
 // ------------------------------------------------------------------ data
@@ -94,6 +95,84 @@ function plan(m) {
     `<section>${table([['WP', 'n'], ['NAME'], ['ALT ft', 'n'], ['KT', 'n'], ['HDG', 'n'], ['NM', 'n'], ['TIME'], ['BULL']], rows)}</section>`);
 }
 
+// Latitude/longitude as typed into the jet: DDM (F-16, F-14, Hornet),
+// DDM to 4 decimals (Hornet precise), or DMS.
+const FMTS = { ddm: 'DD°MM.mmm′', ddm4: 'DD°MM.mmmm′', dms: 'DD°MM′SS.s″' };
+function dm(v, pos, neg, degW, f) {
+  const hemi = v < 0 ? neg : pos;
+  v = Math.abs(v);
+  let d = Math.floor(v), m = (v - d) * 60;
+  const pad = (x, n) => String(x).padStart(n, '0');
+  if (f === 'dms') {
+    let s = Math.round((m - Math.floor(m)) * 600) / 10;
+    m = Math.floor(m);
+    if (s >= 60) { s -= 60; m++; }
+    if (m >= 60) { m -= 60; d++; }
+    return `${hemi} ${pad(d, degW)}°${pad(m, 2)}′${pad(s.toFixed(1), 4)}″`;
+  }
+  const dec = f === 'ddm4' ? 4 : 3;
+  let ms = m.toFixed(dec);
+  if (+ms >= 60) { d++; ms = (0).toFixed(dec); }
+  return `${hemi} ${pad(d, degW)}°${pad(ms, dec + 3)}′`;
+}
+const latlon = (g, f) => g ? [dm(g.lat, 'N', 'S', 2, f), dm(g.lon, 'E', 'W', 3, f)] : ['', ''];
+
+function coords(m) {
+  const f = S.coordFmt;
+  const rows = m.waypoints.map(w => [w.num, w.name || w.kind, ...latlon(w.geo, f), w.geo ? w.geo.mgrs : '']);
+  if (m.bullseye && m.bullseye.geo) rows.push(['', 'Bullseye', ...latlon(m.bullseye.geo, f), m.bullseye.geo.mgrs]);
+  const fmts = Object.entries(FMTS).map(([k, v]) => `<button class="fmt ${k === f ? 'on' : ''}" data-fmt="${k}">${v}</button>`).join('');
+  return doc('Coordinates', `${m.callsign || m.flight}  •  ${m.theatre}  •  WGS 84  •  MGRS to 1 m`,
+    `<section><p class="fmts">${fmts}</p>${table([['WP', 'n'], ['NAME'], ['LATITUDE'], ['LONGITUDE'], ['MGRS']], rows)}</section>`);
+}
+
+// The route on a plain chart: waypoints, nearby airfields, bullseye.
+// DCS x is north and y east; SVG x is east and y south.
+function route(m) {
+  const wps = m.waypoints;
+  const xs = wps.map(w => w.y), ys = wps.map(w => -w.x);
+  let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const b = m.bullseye;
+  const span0 = Math.max(x1 - x0, y1 - y0, 20 * 1852);
+  if (b && Math.hypot(b.y - (x0 + x1) / 2, -b.x - (y0 + y1) / 2) < span0 * 1.2) {
+    x0 = Math.min(x0, b.y); x1 = Math.max(x1, b.y); y0 = Math.min(y0, -b.x); y1 = Math.max(y1, -b.x);
+  }
+  const pad = Math.max(x1 - x0, y1 - y0, 20 * 1852) * 0.12;
+  x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  // Keep a readable shape: never thinner than 3:5.
+  const w0 = x1 - x0, h0 = y1 - y0;
+  if (h0 < w0 * 0.6) { const d = (w0 * 0.6 - h0) / 2; y0 -= d; y1 += d; }
+  if (w0 < h0 * 0.6) { const d = (h0 * 0.6 - w0) / 2; x0 -= d; x1 += d; }
+  const W = x1 - x0, H = y1 - y0, u = Math.max(W, H) / 60; // u: one text unit
+  const inside = p => p.y > x0 && p.y < x1 && -p.x > y0 && -p.x < y1;
+  let svg = '';
+  for (const a of m.map_airfields.filter(inside)) {
+    svg += `<path class="af" d="M${a.y} ${-a.x - u * .8}l${u * .7} ${u * 1.2}h${-u * 1.4}z"/><text class="afn" x="${a.y + u}" y="${-a.x + u * .4}">${h(a.name)}</text>`;
+  }
+  if (b && inside(b)) {
+    svg += `<circle class="bull" cx="${b.y}" cy="${-b.x}" r="${u * 1.4}"/><circle class="bull" cx="${b.y}" cy="${-b.x}" r="${u * .6}"/><text class="afn" x="${b.y + u * 1.8}" y="${-b.x - u}">Bullseye</text>`;
+  }
+  svg += `<polyline class="leg" points="${wps.map(w => `${w.y},${-w.x}`).join(' ')}"/>`;
+  // Waypoints on the same spot (a return to the carrier) share one mark.
+  const spots = [];
+  for (const w of wps) {
+    const s = spots.find(s => Math.hypot(s.w.x - w.x, s.w.y - w.y) < u * 1.5);
+    if (s) s.nums.push(w.num); else spots.push({ w, nums: [w.num] });
+  }
+  for (const { w, nums } of spots) {
+    const t = nums.join('/'), r = u * (.55 + .35 * t.length);
+    svg += `<rect class="wp" x="${w.y - r}" y="${-w.x - u * .9}" width="${2 * r}" height="${u * 1.8}" rx="${u * .9}"/><text class="wpn" x="${w.y}" y="${-w.x + u * .45}">${t}</text>` +
+      `<text class="wpl" x="${w.y + r + u * .4}" y="${-w.x - u * .6}">${h(w.name || w.kind)}</text>`;
+  }
+  // Scale bar: a round number of nautical miles, about a fifth of the width.
+  const nm = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(n => n * 1852 >= W / 6) || 200;
+  const sx = x0 + u * 2, sy = y1 - u * 2, len = nm * 1852;
+  svg += `<path class="scale" d="M${sx} ${sy - u * .6}v${u * .6}h${len}v${-u * .6}"/><text class="afn" x="${sx}" y="${sy - u}">${nm} NM</text>`;
+  svg += `<text class="north" x="${x1 - u * 2.5}" y="${y0 + u * 3}">N ↑</text>`;
+  return doc('Route map', `${m.callsign || m.flight}  •  ${m.theatre}  •  total ${m.total}`,
+    `<section><svg class="route" viewBox="${x0} ${y0} ${W} ${H}" style="--u:${u}px">${svg}</svg></section>`);
+}
+
 function radios(m) {
   const presets = m.presets.map(p => sect(p.name + ' presets', table([['CH', 'n'], ['MHz', 'n'], ['USE']], p.channels.map(c => [c.ch, c.freq, c.use])))).join('');
   return doc('Radios', [m.callsign || m.flight, m.aircraft].filter(Boolean).join('  •  '),
@@ -131,8 +210,9 @@ function render() {
   } else if (p.kind === 'notes') {
     page.innerHTML = '<div class="notes"><p>Tap ✎ to write.</p></div>';
   } else if (m) {
-    page.innerHTML = ({ briefing, plan, radios, airfields })[p.kind](m);
+    page.innerHTML = ({ briefing, plan, coords, route, radios, airfields })[p.kind](m);
   }
+  markButton();
   if (p) store.set('pos', { sec: s.id, key: p.key });
   $('#view').scrollTo(0, 0);
   banner();
@@ -276,12 +356,41 @@ function drawer() {
 
 // ------------------------------------------------------------------ finder
 
+// Bookmarks: a tab and a page title, so "Radios" follows you from mission
+// to mission.
+const isMarked = (s, p) => S.marks.some(b => b.sec === s.id && b.title === p.title);
+function markButton() {
+  const s = S.sections[S.sec], p = current();
+  const on = !!(s && p && isMarked(s, p));
+  $('#markbtn').textContent = on ? '★' : '☆';
+  $('#markbtn').classList.toggle('on', on);
+  $('#markbtn').disabled = !p;
+}
+function toggleMark() {
+  const s = S.sections[S.sec], p = current();
+  if (!s || !p) return;
+  S.marks = isMarked(s, p) ? S.marks.filter(b => !(b.sec === s.id && b.title === p.title))
+    : [...S.marks, { sec: s.id, title: p.title }];
+  store.set('marks', S.marks);
+  markButton();
+  toast(isMarked(s, p) ? 'Bookmarked: find it at the top of ⌕.' : 'Bookmark removed.');
+}
+
 function finder() {
   const words = $('#q').value.toLowerCase().split(/\s+/).filter(Boolean);
   const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = words.length ? new RegExp('(' + words.map(esc).join('|') + ')', 'ig') : null;
   const mark = t => re ? t.split(re).map((x, i) => i % 2 ? `<mark>${h(x)}</mark>` : h(x)).join('') : h(t);
   let html = '';
+  if (!words.length) {
+    const marks = S.marks.map(b => {
+      const si = S.sections.findIndex(s => s.id === b.sec);
+      const pi = si < 0 ? -1 : S.sections[si].pages.findIndex(p => p.title === b.title);
+      return pi < 0 ? null : { si, pi, label: S.sections[si].title + ': ' + b.title };
+    }).filter(Boolean);
+    html += marks.length ? '<h4>★ Bookmarks</h4>' + marks.map(x => `<button class="m" data-s="${x.si}" data-p="${x.pi}">${h(x.label)}</button>`).join('')
+      : '<p class="hint">Tap ☆ on a page to bookmark it: bookmarks show here.</p>';
+  }
   S.sections.forEach((s, si) => {
     const hits = s.pages.map((p, pi) => ({ p, pi })).filter(({ p }) => {
       const hay = (s.title + ' ' + p.title).toLowerCase();
@@ -349,6 +458,13 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('button')
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 $('#penbtn').onclick = () => setPen(!S.pen);
+$('#markbtn').onclick = toggleMark;
+$('#page').addEventListener('click', e => {
+  const b = e.target.closest('.fmt');
+  if (!b) return;
+  S.coordFmt = b.dataset.fmt; store.set('coordFmt', S.coordFmt);
+  render();
+});
 $('#findbtn').onclick = () => ($('#finder').hidden ? openFinder() : ($('#finder').hidden = true));
 $('#closefinder').onclick = () => { $('#finder').hidden = true; };
 $('#q').addEventListener('input', finder);

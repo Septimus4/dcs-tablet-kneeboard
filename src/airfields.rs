@@ -15,6 +15,9 @@ pub struct Airfield {
     pub name: String,
     pub tower: Vec<String>,
     pub nav: Vec<String>,
+    /// Map position (x north, y east) of one of its beacons.
+    #[serde(skip)]
+    pub pos: Option<(f64, f64)>,
 }
 
 pub type Airfields = BTreeMap<i64, Airfield>;
@@ -72,6 +75,8 @@ pub fn parse(radio: &str, beacons: &str) -> Airfields {
     let channel = Regex::new(r"channel\s*=\s*(\d+)").unwrap();
     let freq = Regex::new(r"frequency\s*=\s*([\d.]+)").unwrap();
     let direction = Regex::new(r"direction\s*=\s*(-?[\d.]+)").unwrap();
+    let position =
+        Regex::new(r"position\s*=\s*\{\s*(-?[\d.]+)\s*,\s*-?[\d.]+\s*,\s*(-?[\d.]+)").unwrap();
     let starts: Vec<usize> = display.find_iter(beacons).map(|m| m.start()).collect();
     for (n, &s) in starts.iter().enumerate() {
         let body = &beacons[s..starts.get(n + 1).copied().unwrap_or(beacons.len())];
@@ -87,6 +92,12 @@ pub fn parse(radio: &str, beacons: &str) -> Airfields {
                 .captures(body)
                 .map(|c| c[1].to_string())
                 .unwrap_or_else(|| format!("Airfield {id}"));
+        }
+        if info.pos.is_none()
+            && let Some(p) = position.captures(body)
+            && let (Ok(x), Ok(y)) = (p[1].parse(), p[2].parse())
+        {
+            info.pos = Some((x, y));
         }
         let cs = callsign
             .captures(body)

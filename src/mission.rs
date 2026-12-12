@@ -9,6 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::airfields::{self, Airfields};
+use crate::geo::{self, Geo};
 use crate::lua::{self, Value};
 
 const M_TO_FT: f64 = 3.28084;
@@ -29,6 +30,19 @@ pub struct Waypoint {
     pub dist: String,
     pub eta: String,
     pub bull: String,
+    /// Map position (x north, y east, metres) and latitude/longitude.
+    pub x: f64,
+    pub y: f64,
+    pub geo: Option<Geo>,
+}
+
+/// A named point on the map: bullseye, airfields.
+#[derive(Debug, Default, Serialize)]
+pub struct Spot {
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub geo: Option<Geo>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -99,6 +113,9 @@ pub struct Mission {
     pub assets: Vec<Asset>,
     pub places: Vec<Place>,
     pub airfields: Vec<airfields::Airfield>,
+    /// For the route map: the bullseye and every airfield with a position.
+    pub bullseye: Option<Spot>,
+    pub map_airfields: Vec<Spot>,
     /// Zip entries: briefing pictures, then the mission's kneeboard pages.
     pub pictures: Vec<String>,
     pub kneeboard: Vec<String>,
@@ -182,22 +199,50 @@ pub fn display_name(unit_type: &str) -> String {
         "A-10C_2" => "A-10C II",
         "AH-64D_BLK_II" => "AH-64D",
         "M-2000C" => "Mirage 2000C",
-        other => other,
+        // `Ka-50_3` → `Ka-50`, `AH-64D_BLK_II` → `AH-64D`: DCS adds the
+        // variant after an underscore.
+        other => other.split('_').next().unwrap_or(other),
     }
     .to_string()
 }
 
 /// What the cockpit calls the mission's radio `n` (`Radio[n]` of the unit).
-fn radio_name(unit_type: &str, n: i64) -> String {
+/// Other aircraft get `Radio n` and the band its presets are in, so any
+/// aircraft reads right without a table entry.
+fn radio_name(unit_type: &str, n: i64, freqs: &[f64]) -> String {
     let name = match (unit_type, n) {
         ("FA-18C_hornet" | "AV8BNA", _) => return format!("COMM {n}"),
         ("F-16C_50", 1) => "COM 1 (UHF)",
         ("F-16C_50", 2) => "COM 2 (VHF)",
         ("F-14A-135-GR" | "F-14B", 1) => "UHF (ARC-159)",
         ("F-14A-135-GR" | "F-14B", 2) => "V/UHF (ARC-182)",
-        _ => return format!("Radio {n}"),
+        _ => {
+            return match band(freqs) {
+                Some(b) => format!("Radio {n} ({b})"),
+                None => format!("Radio {n}"),
+            };
+        }
     };
     name.into()
+}
+
+/// The band all these frequencies (MHz) are in.
+fn band(freqs: &[f64]) -> Option<&'static str> {
+    if freqs.is_empty() {
+        return None;
+    }
+    let all = |r: std::ops::Range<f64>| freqs.iter().all(|f| r.contains(f));
+    Some(if all(225.0..400.0) {
+        "UHF"
+    } else if all(30.0..88.0) {
+        "FM"
+    } else if all(30.0..225.0) {
+        "VHF"
+    } else if all(30.0..400.0) {
+        "V/UHF"
+    } else {
+        return None;
+    })
 }
 
 /// (index, value) of a Lua list, or of a map with numeric keys.
@@ -468,10 +513,25 @@ pub fn read(
                 .map(move |u| (u.get("unitId").num().unwrap_or(-1.0) as i64, (*g, u)))
         })
         .collect();
-    let fields: std::sync::Arc<Airfields> = match terrain(&d.theatre) {
-        Some(t) => airfields::of_map(&t),
+    let terrain_dir = terrain(&d.theatre);
+    let fields: std::sync::Arc<Airfields> = match &terrain_dir {
+        Some(t) => airfields::of_map(t),
         None => Default::default(),
     };
+    let proj = terrain_dir.as_deref().and_then(geo::of_map);
+    let geo_of = |x: f64, y: f64| proj.map(|p| p.to_geo(x, y));
+    d.map_airfields = fields
+        .values()
+        .filter_map(|a| {
+            let (x, y) = a.pos?;
+            Some(Spot {
+                name: a.name.clone(),
+                x,
+                y,
+                geo: geo_of(x, y),
+            })
+        })
+        .collect();
     let place_name = |p: &Value| -> String {
         if let Some(id) = p.get("airdromeId").num() {
             let id = id as i64;
@@ -533,6 +593,14 @@ pub fn read(
 
         // ---- flight plan
         let bull = m.get("coalition").get(side).get("bullseye");
+        if let (Some(x), Some(y)) = (bull.get("x").num(), bull.get("y").num()) {
+            d.bullseye = Some(Spot {
+                name: "Bullseye".into(),
+                x,
+                y,
+                geo: geo_of(x, y),
+            });
+        }
         let points = g.get("route").get("points").items();
         let mut total = 0.0;
         let mut prev: Option<(f64, f64)> = None;
@@ -566,6 +634,9 @@ pub fn read(
                 num: i,
                 name,
                 kind: kind.into(),
+                x,
+                y,
+                geo: geo_of(x, y),
                 ..Default::default()
             };
             if !ground {
@@ -776,8 +847,10 @@ pub fn read(
             let modulations = radio.get("modulations");
             let names = radio.get("channelsNames");
             let mut channels = Vec::new();
+            let mut freqs = Vec::new();
             for (i, f) in indexed(radio.get("channels")) {
                 let Some(f) = f.num() else { continue };
+                freqs.push(f);
                 let modulation = modulations.get(&i.to_string()).num().unwrap_or(0.0) as i64;
                 let freq = mhz(f, modulation);
                 let label = names
@@ -794,7 +867,7 @@ pub fn read(
             }
             if !channels.is_empty() {
                 d.presets.push(Preset {
-                    name: radio_name(&d.aircraft_type, n),
+                    name: radio_name(&d.aircraft_type, n, &freqs),
                     channels,
                 });
             }
@@ -988,12 +1061,28 @@ mission = {
         assert_eq!(super::display_name("F-16C_50"), "F-16C");
         assert_eq!(super::display_name("F-15ESE"), "F-15E");
         assert_eq!(super::display_name("F-14B"), "F-14B");
-        assert_eq!(super::radio_name("FA-18C_hornet", 2), "COMM 2");
-        assert_eq!(super::radio_name("F-16C_50", 1), "COM 1 (UHF)");
-        assert_eq!(super::radio_name("F-16C_50", 2), "COM 2 (VHF)");
-        assert_eq!(super::radio_name("F-14B", 1), "UHF (ARC-159)");
-        assert_eq!(super::radio_name("F-14A-135-GR", 2), "V/UHF (ARC-182)");
-        assert_eq!(super::radio_name("F-15ESE", 1), "Radio 1");
+        assert_eq!(super::display_name("Ka-50_3"), "Ka-50");
+        assert_eq!(super::display_name("MiG-29A"), "MiG-29A");
+        let uhf = [251.0, 305.0];
+        assert_eq!(super::radio_name("FA-18C_hornet", 2, &uhf), "COMM 2");
+        assert_eq!(super::radio_name("F-16C_50", 1, &uhf), "COM 1 (UHF)");
+        assert_eq!(super::radio_name("F-16C_50", 2, &[]), "COM 2 (VHF)");
+        assert_eq!(super::radio_name("F-14B", 1, &uhf), "UHF (ARC-159)");
+        assert_eq!(super::radio_name("F-14A-135-GR", 2, &[]), "V/UHF (ARC-182)");
+        assert_eq!(super::radio_name("F-15ESE", 1, &uhf), "Radio 1 (UHF)");
+        assert_eq!(
+            super::radio_name("A-10C_2", 3, &[30.0, 40.5]),
+            "Radio 3 (FM)"
+        );
+        assert_eq!(
+            super::radio_name("UH-1H", 2, &[124.0, 131.0]),
+            "Radio 2 (VHF)"
+        );
+        assert_eq!(
+            super::radio_name("x", 1, &[124.0, 251.0]),
+            "Radio 1 (V/UHF)"
+        );
+        assert_eq!(super::radio_name("x", 1, &[]), "Radio 1");
     }
 
     #[test]

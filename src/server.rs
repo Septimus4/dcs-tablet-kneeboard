@@ -148,6 +148,20 @@ impl App {
                             None,
                             format!("m:{}:plan", d.key),
                         ));
+                        if d.waypoints.iter().any(|w| w.geo.is_some()) {
+                            pages.push(page(
+                                "Coordinates",
+                                "coords",
+                                None,
+                                format!("m:{}:coords", d.key),
+                            ));
+                        }
+                        pages.push(page(
+                            "Route map",
+                            "route",
+                            None,
+                            format!("m:{}:route", d.key),
+                        ));
                     }
                     pages.push(page(
                         "Radios",

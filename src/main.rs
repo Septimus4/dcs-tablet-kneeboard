@@ -3,6 +3,7 @@
 //! DCS, nothing is captured from the screen, no display setting changes.
 
 mod airfields;
+mod geo;
 mod live;
 mod lua;
 mod mission;

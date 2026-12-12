@@ -46,6 +46,21 @@ body.fit #page img { width: auto; max-width: 100vw; max-height: calc(100vh - 56p
 .doc tr.you td { font-weight: 700; }
 .doc .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 0 1.6em; }
 .doc .muted { color: var(--muted); }
+.doc .fmts { display: flex; gap: .4em; flex-wrap: wrap; margin: .8em 0; }
+.doc .fmt { background: var(--alt); color: var(--ink); font-size: .85em; min-height: 40px; padding: .3em .8em; }
+.doc .fmt.on { background: var(--bar); color: #fff; }
+/* route map: sizes in map units, scaled by --u (one text unit) */
+.route { display: block; width: 100%; height: auto; max-height: calc(100vh - 160px); background: #f3efe4; border: 1px solid var(--rule); margin-top: .8em; }
+.route text { font-family: system-ui, sans-serif; font-size: calc(var(--u) * 1.15); fill: var(--ink); }
+.route .leg { fill: none; stroke: #c0182a; stroke-width: calc(var(--u) * .25); stroke-linejoin: round; }
+.route .wp { fill: #fff; stroke: #c0182a; stroke-width: calc(var(--u) * .2); }
+.route .wpn { text-anchor: middle; font-weight: 700; font-size: calc(var(--u) * 1.05); fill: #c0182a; }
+.route .wpl { font-weight: 600; paint-order: stroke; stroke: #f3efe4; stroke-width: calc(var(--u) * .35); }
+.route .af { fill: #1f5fbf; }
+.route .afn { fill: #33415c; font-size: calc(var(--u) * 1); paint-order: stroke; stroke: #f3efe4; stroke-width: calc(var(--u) * .3); }
+.route .bull { fill: none; stroke: #1d8a3a; stroke-width: calc(var(--u) * .2); }
+.route .scale { fill: none; stroke: var(--ink); stroke-width: calc(var(--u) * .2); }
+.route .north { font-weight: 700; font-size: calc(var(--u) * 1.4); }
 .notes { background: var(--paper); min-height: 100%; background-image: repeating-linear-gradient(transparent 0 39px, #d8d3c8 39px 40px); }
 .notes p { margin: 0; padding: 12px 16px; color: var(--muted); font-size: 15px; }
 

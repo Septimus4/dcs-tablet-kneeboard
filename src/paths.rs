@@ -103,6 +103,28 @@ pub fn terrain_dir(dcs: &Path, theatre: &str) -> Option<PathBuf> {
     by_name
 }
 
+/// Every installed map: its theatre id (`self_ID` in entry.lua, or the folder
+/// name) and folder, sorted by id. Demo maps (DemoMods) are not installed.
+pub fn terrains(dcs: &Path) -> Vec<(String, PathBuf)> {
+    let re = regex_lite::Regex::new(r#"self_ID\s*=\s*["']([^"']+)["']"#).unwrap();
+    let mut list: Vec<(String, PathBuf)> = fs::read_dir(dcs.join("Mods").join("terrains"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .map(|dir| {
+            let id = fs::read_to_string(dir.join("entry.lua"))
+                .ok()
+                .and_then(|t| re.captures(&t).map(|c| c[1].to_string()))
+                .unwrap_or_else(|| dir.file_name().unwrap_or_default().to_string_lossy().into());
+            (id, dir)
+        })
+        .collect();
+    list.sort_by_key(|(id, _)| id.to_ascii_lowercase());
+    list
+}
+
 /// A child folder matched without regard to case (`Kneeboard` / `kneeboard`).
 pub fn child_ci(dir: &Path, name: &str) -> Option<PathBuf> {
     fs::read_dir(dir)

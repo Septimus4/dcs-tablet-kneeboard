@@ -212,20 +212,41 @@ impl App {
         }
         push_folder(&mut sections, "kb:common", "Kneeboard", &kb);
 
-        // The map's charts (DCS install: Mods\terrains\<map>\Kneeboard).
-        if let Some(dir) = self
+        // The map's charts (DCS install: Mods\terrains\<map>\Kneeboard): the
+        // mission's map unless the tablet picked one (`map=`).
+        let terrains = self
             .live
             .dcs()
-            .and_then(|d| paths::terrain_dir(&d, &theatre))
-            .and_then(|t| paths::child_ci(&t, "Kneeboard"))
+            .map(|d| paths::terrains(&d))
+            .unwrap_or_default();
+        let find = |id: &str| {
+            terrains
+                .iter()
+                .find(|(t, _)| !id.is_empty() && t.eq_ignore_ascii_case(id))
+        };
+        let map_missing = !theatre.is_empty() && find(&theatre).is_none();
+        let chosen = q
+            .get("map")
+            .filter(|m| !m.is_empty() && m.as_str() != "auto")
+            .cloned()
+            .unwrap_or_else(|| theatre.clone());
+        if let Some((id, dir)) = find(&chosen)
+            && let Some(kb) = paths::child_ci(dir, "Kneeboard")
         {
             push_folder(
                 &mut sections,
-                &format!("charts:{theatre}"),
-                &format!("Charts {theatre}"),
-                &dir,
+                &format!("charts:{id}"),
+                &format!("Charts {}", spaced(id)),
+                &kb,
             );
         }
+        let maps: Vec<Json> = terrains
+            .iter()
+            .filter(|(_, dir)| {
+                paths::child_ci(dir, "Kneeboard").is_some_and(|k| !images_in(&k).is_empty())
+            })
+            .map(|(id, _)| json!({ "id": id, "name": spaced(id) }))
+            .collect();
 
         json!({
             "generation": generation,
@@ -234,6 +255,8 @@ impl App {
             "mission": mission_json,
             "error": error,
             "sections": sections,
+            "maps": maps,
+            "map_missing": map_missing,
         })
     }
 
@@ -415,10 +438,28 @@ pub fn page_title(name: &str) -> String {
         c.is_ascii_digit() || c == '_' || c == '-' || c == ' ' || c == '.'
     });
     let t = if t.is_empty() { stem } else { t };
-    t.replace(['_', '-'], " ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    // Dashes are word separators only in names without spaces (`Ramp-start`);
+    // otherwise they belong to the title (`F-14`, `Checklists 1 - taxi`).
+    let t = if t.contains(' ') {
+        t.replace('_', " ")
+    } else {
+        t.replace(['_', '-'], " ")
+    };
+    t.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `MarianaIslandsWWII` → `Mariana Islands WWII`, `PersianGulf` → `Persian Gulf`.
+fn spaced(id: &str) -> String {
+    let mut out = String::new();
+    let mut prev: Option<char> = None;
+    for c in id.chars() {
+        if c.is_ascii_uppercase() && prev.is_some_and(|p| p.is_ascii_lowercase()) {
+            out.push(' ');
+        }
+        out.push(c);
+        prev = Some(c);
+    }
+    out
 }
 
 /// `FA-18C_hornet` → `F/A-18C`.
@@ -547,6 +588,14 @@ mod tests {
         assert_eq!(page_title("KNEEBOARD/IMAGES/02_Comm_card.png"), "Comm card");
         assert_eq!(page_title("C:\\x\\001 - Ramp start.jpg"), "Ramp start");
         assert_eq!(page_title("1234.png"), "1234");
+        assert_eq!(page_title("Ramp-start_card.png"), "Ramp start card");
+        assert_eq!(
+            page_title("02 Checklists 1 - engine start, taxi.png"),
+            "Checklists 1 - engine start, taxi"
+        );
+        assert_eq!(page_title("04 F-14 RWR.png"), "F-14 RWR");
+        assert_eq!(spaced("MarianaIslandsWWII"), "Mariana Islands WWII");
+        assert_eq!(spaced("PersianGulf"), "Persian Gulf");
         let p = r"C:\Users\Me\Saved Games\DCS\Kneeboard\FA-18C_hornet\é 1.png";
         assert_eq!(dec(&enc(p)), p);
         assert_eq!(dec("a%2"), "a%2");

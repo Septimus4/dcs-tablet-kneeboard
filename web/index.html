@@ -18,6 +18,7 @@
     <button id="prev" title="Previous page">‹</button>
     <span id="pos"></span>
     <button id="next" title="Next page">›</button>
+    <button id="findbtn" title="Find a page">⌕</button>
     <button id="penbtn" title="Draw on the page">✎</button>
     <button id="themebtn" title="Day / night / red">☀</button>
     <button id="menubtn" title="Missions and settings">☰</button>
@@ -42,12 +43,17 @@
     <button id="closedrawer">✕</button>
   </div>
   <div id="slotbox" hidden><h3>Your slot</h3><select id="slot"></select></div>
+  <div id="mapbox" hidden><h3>Map charts</h3><select id="map"></select></div>
   <div id="livebox"><h3>Mission</h3><p id="liveinfo"></p><button id="golive" hidden>Back to the live mission</button></div>
   <h3>Pre-brief a mission</h3>
   <p class="hint">Campaigns and your missions: open one to read its briefing before you fly.</p>
   <div id="missions">Loading…</div>
   <p class="hint" id="wakehint" hidden>To keep the screen on, set a long screen timeout on the tablet.
   In Chrome you can also open <code>chrome://flags</code>, enable "Insecure origins treated as secure" and add this page's address.</p>
+</aside>
+<aside id="finder" hidden>
+  <div class="drow"><input id="q" type="search" placeholder="Find a page: RWR, HARM, Case III, radios…" autocomplete="off" enterkeyhint="search"><button id="closefinder">✕</button></div>
+  <div id="results"></div>
 </aside>
 <div id="toast" hidden></div>
 <script src="/app.js"></script>

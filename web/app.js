@@ -10,7 +10,7 @@ const store = {
 
 const S = {
   state: null, gen: 0, sections: [], sec: 0, page: 0, missionKey: undefined,
-  miz: store.get('miz', ''), unit: store.get('unit', 0),
+  miz: store.get('miz', ''), unit: store.get('unit', 0), map: store.get('map', 'auto'),
   theme: store.get('theme', 'day'), fs: store.get('fs', 18), fit: store.get('fit', false),
   pen: false, color: store.get('color', '#c0182a'), penSeen: false,
 };
@@ -20,7 +20,7 @@ const S = {
 async function load(fromEvent) {
   let st;
   try {
-    const q = new URLSearchParams({ miz: S.miz, unit: S.unit });
+    const q = new URLSearchParams({ miz: S.miz, unit: S.unit, map: S.map });
     st = await (await fetch('/api/state?' + q)).json();
   } catch {
     toast('The PC is not reachable. Is dcs-tablet-kneeboard running?');
@@ -264,6 +264,42 @@ function drawer() {
   $('#liveinfo').textContent = !st ? '' : st.preview ? 'Pre-briefing a mission file (not the one in DCS).'
     : m ? `In DCS: ${m.title}` : 'No mission loaded in DCS yet.';
   $('#golive').hidden = !(st && st.preview);
+
+  // Charts follow the mission's map; the tablet can pick another one.
+  const maps = (st && st.maps) || [];
+  const theatre = m && m.theatre;
+  $('#mapbox').hidden = !maps.length;
+  const auto = theatre ? `Auto: mission map (${theatre}${st.map_missing ? ', not installed' : ''})` : 'Auto: mission map';
+  $('#map').innerHTML = `<option value="auto">${h(auto)}</option>` +
+    maps.map(x => `<option value="${h(x.id)}" ${x.id === S.map ? 'selected' : ''}>${h(x.name)}</option>`).join('');
+}
+
+// ------------------------------------------------------------------ finder
+
+function finder() {
+  const words = $('#q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = words.length ? new RegExp('(' + words.map(esc).join('|') + ')', 'ig') : null;
+  const mark = t => re ? t.split(re).map((x, i) => i % 2 ? `<mark>${h(x)}</mark>` : h(x)).join('') : h(t);
+  let html = '';
+  S.sections.forEach((s, si) => {
+    const hits = s.pages.map((p, pi) => ({ p, pi })).filter(({ p }) => {
+      const hay = (s.title + ' ' + p.title).toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    if (!hits.length) return;
+    html += `<h4>${h(s.title)}</h4>` + hits.map(({ p, pi }) =>
+      `<button class="m ${si === S.sec && pi === S.page ? 'on' : ''}" data-s="${si}" data-p="${pi}">${mark(p.title)}</button>`).join('');
+  });
+  $('#results').innerHTML = html || '<p class="hint">No page matches.</p>';
+}
+
+function openFinder() {
+  $('#drawer').hidden = true;
+  $('#finder').hidden = false;
+  $('#q').value = '';
+  finder();
+  $('#finder').scrollTo(0, 0);
 }
 
 async function missions() {
@@ -313,9 +349,20 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('button')
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 $('#penbtn').onclick = () => setPen(!S.pen);
+$('#findbtn').onclick = () => ($('#finder').hidden ? openFinder() : ($('#finder').hidden = true));
+$('#closefinder').onclick = () => { $('#finder').hidden = true; };
+$('#q').addEventListener('input', finder);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') $('#results .m')?.click(); });
+$('#results').addEventListener('click', e => {
+  const b = e.target.closest('.m');
+  if (!b) return;
+  $('#finder').hidden = true;
+  go(+b.dataset.s, +b.dataset.p);
+});
+$('#map').onchange = e => { S.map = e.target.value; store.set('map', S.map); load(); };
 $('#pendone').onclick = () => setPen(false);
 $('#themebtn').onclick = () => setTheme({ day: 'night', night: 'red', red: 'day' }[S.theme]);
-$('#menubtn').onclick = () => { $('#drawer').hidden = false; missions(); };
+$('#menubtn').onclick = () => { $('#finder').hidden = true; $('#drawer').hidden = false; missions(); };
 $('#closedrawer').onclick = () => { $('#drawer').hidden = true; };
 $('#fullscreen').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); };
 $('#smaller').onclick = () => setFs(S.fs - 2);
@@ -350,6 +397,7 @@ $('#view').addEventListener('touchend', e => {
   touch = null;
 });
 document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
   if (e.key === 'ArrowRight' || e.key === 'PageDown') step(1);
   if (e.key === 'ArrowLeft' || e.key === 'PageUp') step(-1);
 });

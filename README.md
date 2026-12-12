@@ -15,15 +15,16 @@ It runs as one small program on the PC (about 1.7 MB). **It only reads files.** 
 - The mission's **briefing pictures** and its **kneeboard pages** (for your aircraft, plus the common ones).
 - **Mission notes**: a blank page to write on, kept with that mission.
 
-**Kneeboard**: the images in `Saved Games\DCS\Kneeboard\<aircraft>` (for example `FA-18C_hornet`) and in `Saved Games\DCS\Kneeboard`. Each sub-folder of the aircraft folder gets its own tab. DCS's own kneeboard ignores sub-folders, so that's a good place for pages you only want on the tablet.
+**Kneeboard**: the images in `Saved Games\DCS\Kneeboard\<aircraft>` (for example `FA-18C_hornet`) and in `Saved Games\DCS\Kneeboard`. Each sub-folder of the aircraft folder gets its own tab. DCS's own kneeboard ignores sub-folders, so that's a good place for pages you only want on the tablet. Page titles come from the file names (`04 RWR threats and HARM codes.png` → *RWR threats and HARM codes*), so name pages for what's on them.
 
-**Charts**: the map's airfield charts from the DCS install (`Mods\terrains\<map>\Kneeboard`).
+**Charts**: the airfield charts of the mission's map, from the DCS install (`Mods\terrains\<map>\Kneeboard`). ☰ can show another installed map's charts instead.
 
 **Notes**: four blank pages to write on.
 
 ### On the tablet
 
 - Swipe left and right, or use ‹ ›, to turn pages. Pinch to zoom.
+- ⌕ finds a page by its title across every tab: type `harm`, `case iii` or `radios` and tap the result.
 - ✎ draws on any page with a stylus or a finger. Drawings stay on the tablet, page by page. Once a stylus has been used, finger touches don't draw, so your palm can rest on the screen.
 - ☀ switches between day, night (inverted) and red (night vision) modes.
 - ☰ opens **pre-brief**: read the briefing of any campaign mission or of your own missions before you fly. It also has full screen, text size, fit to width or to page, and the choice of slot in multiplayer missions.
@@ -60,7 +61,7 @@ Browsers only allow a page to keep the screen on when it's served over HTTPS. Ei
 ## Limits
 
 - Headings are **true**, as DCS stores them, not magnetic.
-- Airfield names need the map installed. Without it they show as `Airfield 12`.
+- Airfield names and charts need the map installed. Without it they show as `Airfield 12`, and ☰ says the mission's map isn't installed.
 - There's no live cockpit data (fuel state, current frequencies). That would need a script inside DCS, which this program avoids on purpose.
 - Browsers can't show DDS, TGA or PDF pages. Convert them to PNG or JPG.
 
